@@ -315,8 +315,8 @@ class BigQueryAgentsSchemaWriterTests(unittest.TestCase):
             writer.insert_rows(
                 OSI_FIELD,
                 [
-                    ("ds", "f", "F", "", False, expressions, ["a"], structured, None),
-                    ("ds", "g", None, "", False, [], [], "plain text", None),
+                    ("ds", "f", "F", "", False, expressions, ["a"], structured, None, "Decimal"),
+                    ("ds", "g", None, "", False, [], [], "plain text", None, None),
                 ],
             )
 
@@ -791,7 +791,7 @@ class VariantColumnKindTests(unittest.TestCase):
         structured = {"instructions": "x", "synonyms": ["a"]}
         DatabricksAgentsSchemaWriter(_fake_connection(calls)).insert_rows(
             OSI_FIELD,
-            [("ds", "f", "F", "", False, [{"dialect": "ANSI_SQL", "expression": "SUM(x)"}], ["a"], structured, None)],
+            [("ds", "f", "F", "", False, [{"dialect": "ANSI_SQL", "expression": "SUM(x)"}], ["a"], structured, None, "String")],
         )
 
         sql, params = calls[0]

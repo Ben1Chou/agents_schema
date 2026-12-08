@@ -72,6 +72,7 @@ OSI_FIELD = TableSchema(
         Column("synonyms", "array"),
         Column("ai_context", "variant"),
         Column("custom_extensions", "variant"),
+        Column("datatype", "varchar"),  # appended last so positional consumers keep their indexes
     ),
     primary_key=("dataset_name", "name"),
 )
@@ -85,6 +86,7 @@ OSI_METRIC = TableSchema(
         Column("synonyms", "array"),
         Column("ai_context", "variant"),
         Column("custom_extensions", "variant"),
+        Column("datatype", "varchar"),
     ),
     primary_key=("model_name", "name"),
 )
@@ -104,6 +106,7 @@ OSI_RELATIONSHIP = TableSchema(
     primary_key=("model_name", "name"),
 )
 
+_TEMPORAL_DATATYPES = {"Date", "Time", "DateTime", "DateTimeTz"}
 _TABLES = (OSI_MODEL, OSI_DATASET, OSI_FIELD, OSI_METRIC, OSI_RELATIONSHIP)
 _SCHEMA = json.loads((resources.files("agents_schema") / "osi-schema.json").read_text())
 
@@ -202,17 +205,22 @@ def _collect(docs: list[dict]) -> tuple[list, list, list, list, list]:
                 ))
                 for fld in ds.get("fields", []):
                     fsyn, fctx = _ai_context(fld.get("ai_context"))
-                    dim = fld.get("dimension") or {}
+                    dtype = fld.get("datatype")
+                    # Schema default: unset is_time is true for temporal datatypes; explicit value wins.
+                    is_time = (fld.get("dimension") or {}).get("is_time")
+                    if is_time is None:
+                        is_time = dtype in _TEMPORAL_DATATYPES
                     fields.append((
                         ds["name"],
                         fld["name"],
                         fld.get("label"),
                         fld.get("description", ""),
-                        bool(dim.get("is_time")),
+                        bool(is_time),
                         _dialects(fld.get("expression")),
                         fsyn,
                         fctx,
                         fld.get("custom_extensions"),
+                        dtype,
                     ))
 
             for m in model.get("metrics", []):
@@ -225,6 +233,7 @@ def _collect(docs: list[dict]) -> tuple[list, list, list, list, list]:
                     msyn,
                     mctx,
                     m.get("custom_extensions"),
+                    m.get("datatype"),
                 ))
 
             for r in model.get("relationships", []):
